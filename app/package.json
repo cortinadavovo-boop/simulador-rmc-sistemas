@@ -1,0 +1,18 @@
+{
+  "name": "nfce-rmc",
+  "version": "1.0.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "build": "node build-exes.js"
+  },
+  "devDependencies": {
+    "@yao-pkg/pkg": "^6.0.0",
+    "rcedit": "^4.0.1"
+  },
+  "pkg": {
+    "assets": [
+      "public/**/*"
+    ]
+  }
+}

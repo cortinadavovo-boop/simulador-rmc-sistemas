@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ordens de Serviço</title><script>(function(){var k="rmc_boot:"+location.pathname;if(!sessionStorage[k]){window.__BOOTWAIT=true;location.replace("/boot.html?next="+encodeURIComponent(location.pathname+location.search+location.hash))}})()</script><link rel="icon" type="image/png" href="/favicon.png"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ret.css"></head><body>
+<div class="hd"><div class="lg"><img src="/rmc-logo.png" alt="RMC"><small>RETAGUARDA</small></div><h1 id="ttl"></h1><div class="r"><div id="clk"></div><div id="usr"></div></div></div>
+<div class="tb"><button class="b p" onclick="novaOS()">➕ Nova OS</button><button class="b" onclick="pesq()">🔍 Pesquisar</button><button class="b" onclick="imp()">🖨 Imprimir</button><button class="b" onclick="baixar()">✔ Baixar Ordem de Serviço Selecionada</button><button class="b" onclick="excluir()">✖ Excluir</button></div>
+<main><div id="res"></div><div class="grid"><table><thead><tr><th>Nº OS</th><th>Cliente</th><th>Tipo</th><th>Modelo</th><th>Status</th><th>Data</th></tr></thead><tbody id="tb"></tbody></table></div></main>
+<footer><span id="us2"></span><span id="net"></span></footer>
+<div class="ov" id="o-nova"><div class="dlg"><div class="dt"><span>🛠 Nova Ordem de Serviço</span><a onclick="fecha('o-nova')">✖</a></div><div class="dp">
+<div class="fr"><label>Cliente:</label><div style="display:flex;gap:6px"><input id="cli" list="dl-cli" autocomplete="off" onkeydown="nx(event,'tipo')"><button class="b" onclick="pickCli(c=>{$('cli').value=c.nome;$('cli').dataset.id=c.id;$('tipo').focus()})">🔍</button></div><datalist id="dl-cli"></datalist></div>
+<div class="fr"><label>Tipo da OS:</label><select id="tipo" onkeydown="nx(event,'modelo')"></select></div>
+<div class="fr"><label>Modelo da OS:</label><select id="modelo" onkeydown="nx(event,'desc')"></select></div>
+<label style="font-weight:600">O que está acontecendo?</label><textarea id="desc" maxlength="500" onkeydown="if(event.key=='Enter'&&!event.shiftKey){event.preventDefault();$('bsalvar').focus()}"></textarea>
+<div class="err" id="err"></div><button class="b full" id="bsalvar" onclick="salvar()">💾 SALVAR ORDEM DE SERVIÇO</button></div></div></div>
+<div class="ov" id="o-pesq"><div class="dlg" style="width:min(440px,94vw)"><div class="dt"><span>🔍 Pesquisar Ordem de Serviço</span><a onclick="fecha('o-pesq')">✖</a></div><div class="dp"><input id="q" placeholder="Nº da OS, cliente, tipo, modelo ou status" onkeydown="if(event.key=='Enter')buscar()"><div class="row"><button class="b p" onclick="buscar()">🔍 Pesquisar</button><button class="b" onclick="limparBusca()">Limpar</button></div></div></div></div>
+<div class="ov" id="o-baixa"><div class="dlg" style="width:min(560px,94vw)"><div class="dt"><span>✔ Dar Baixa na Ordem de Serviço</span><a onclick="fecha('o-baixa')">✖</a></div><div class="dp"><div id="bos" style="font-weight:700;margin-bottom:8px"></div>Selecione o status da baixa:<select id="bst" style="margin-top:6px" onkeydown="if(event.key=='Enter'){event.preventDefault();confBaixa()}"></select><div class="row"><button class="b p" onclick="confBaixa()">✔ Confirmar</button><button class="b" onclick="fecha('o-baixa')">✖ Cancelar</button></div></div></div></div>
+<div id="print"></div><script src="/ret.js"></script><script src="/autoriza.js"></script>
+<script>
+let L=[],sel=0,filtro='',OPC={tipos:[],modelos:[],baixas:[]};
+const pode=['ADMIN','GERENTE'].includes(S&&S.nivel);
+function nx(e,id){if(e.key==='Enter'){e.preventDefault();if(e.target.id==='cli'){const c=findCli(e.target.value);if(c)e.target.dataset.id=c.id;else delete e.target.dataset.id}$(id).focus()}}
+async function init(){header('Ordens de Serviço');$('us2').textContent='Usuário: '+S.nome+' ('+S.nivel+')';OPC=await(await api('/api/os/opcoes')).json();
+ $('tipo').innerHTML=OPC.tipos.map(t=>`<option>${t}</option>`).join('');$('modelo').innerHTML=OPC.modelos.map(t=>`<option>${t}</option>`).join('');$('bst').innerHTML=OPC.baixas.map(t=>`<option>${t}</option>`).join('');await loadCli();load();setInterval(load,4000)}
+async function load(){try{L=await(await api('/api/os?q='+encodeURIComponent(filtro))).json();$('net').textContent='● Conectado ao servidor'}catch{$('net').textContent='● Sem conexão';return}
+ if(sel>=L.length)sel=L.length-1;if(sel<0)sel=0;draw()}
+function draw(){$('tb').innerHTML=L.map((o,i)=>`<tr class="${i==sel?'sel':''}" onclick="sel=${i};draw()"><td>${P6(o.id)}</td><td>${esc(o.cliente)}</td><td>${o.tipo}</td><td>${o.modelo}</td><td>${o.status}</td><td>${fdate(o.data)}</td></tr>`).join('')||'<tr><td colspan=6>Nenhuma ordem de serviço.</td></tr>';
+ $('res').textContent='RESULTADO: '+L.filter(o=>o.status.startsWith('0-')).length+' - EM ABERTO'+(filtro?'  (filtro: '+filtro+')':'')}
+function novaOS(){$('cli').value='';delete $('cli').dataset.id;$('desc').value='';$('err').textContent='';$('tipo').selectedIndex=0;$('modelo').selectedIndex=0;abre('o-nova');$('cli').focus()}
+async function salvar(){const nome=$('cli').value.trim(),c=findCli(nome),b={cliente:nome,cliente_id:c?c.id:null,tipo:$('tipo').value,modelo:$('modelo').value,descricao:$('desc').value};
+ const r=await api('/api/os','POST',b),d=await r.json();if(!r.ok){$('err').textContent=d.erro;return}fecha('o-nova');sel=0;await load();
+ const o=await(await api('/api/os/'+d.id)).json();await imprimir(slip(o))}
+function slip(o){const l=[ctr('MERCADO MIRANDA'),ctr('MERCADO MIRANDA - CEP: 76620-000'),LN,ctr('ORDEM DE SERVIÇO Nº '+P6(o.id)),LN,'Data: '+new Date(o.data).toLocaleString('pt-BR'),'Atendente: '+(o.operador||'-'),'Cliente: '+o.cliente,'Tipo: '+o.tipo,'Modelo: '+o.modelo,'Status: '+o.status,LN,'Problema relatado:',...wrap(o.descricao),LN,'','_'.repeat(W),ctr('Assinatura do cliente'),'',ctr('Guarde este comprovante.'),''];return l.join('\n')}
+function atual(){if(!L[sel]){info('Selecione uma ordem de serviço na lista.');return null}return L[sel]}
+function pesq(){$('q').value=filtro;abre('o-pesq');$('q').focus()}
+function buscar(){som();filtro=$('q').value.trim();sel=0;fecha('o-pesq');load()}
+function limparBusca(){som();filtro='';$('q').value='';sel=0;fecha('o-pesq');load()}
+async function imp(){const o=atual();if(o)await imprimir(slip(o))}
+let AUT=null;
+async function baixar(){const o=atual();if(!o)return;if(!o.status.startsWith('0-')){info('Esta ordem de serviço já foi baixada ('+o.status+').');return}
+ AUT=await AUTORIZA.pedir({titulo:'Baixar a OS '+P6(o.id),token:S.token,alvo:'os:'+o.id});if(!AUT)return;$('bos').textContent='OS '+P6(o.id)+' — '+o.cliente+'  (autorizado por '+AUT.nome+')';abre('o-baixa');$('bst').focus()}
+async function confBaixa(){const o=L[sel],r=await api('/api/os/'+o.id+'/baixa','POST',{status:$('bst').value},{'x-autorizacao':AUT?AUT.ticket:''});if(!r.ok){info((await r.json()).erro);return}fecha('o-baixa');load()}
+async function excluir(){const o=atual();if(!o)return;if(!pode){info('Somente ADMIN ou GERENTE podem excluir.');return}if(!await confirma('Excluir a OS '+P6(o.id)+' de '+o.cliente+'?'))return;await api('/api/os/'+o.id,'DELETE');load()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')['o-nova','o-pesq','o-baixa'].forEach(fecha)});init();
+</script></body></html>

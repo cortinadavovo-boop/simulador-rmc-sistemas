@@ -1,0 +1,21 @@
+NFC-e RMC - sistema completo (versao Node.js)
+INSTALAR: extraia o zip e execute criar_instalador.bat (instala o Node.js 22+ via winget se faltar).
+Login: USUARIO MESTRE / 123.
+Atalhos: NFC-e RMC, Cadastro de Produtos, Orcamentos RMC, Ordens de Servico, Contas a Receber, Agente TEF 4.1.8 (todos com o icone da RMC).
+PINPAD TEF (pela rede, sem cabo e sem depuracao USB; botao "IP do RMC" na tela do PinPad): hospede a pasta pinpad-site (GitHub Pages, veja o LEIA-ME dela) ou abra
+http://IP-DO-PC:3000/pinpad.html no celular/tablet. Endereco e chave: menu Ajuda > Leitor de codigo de barras. Toda operacao TEF e DEMONSTRACAO.
+No RMC, lance CREDITO, DEBITO ou PIX: RMC mostra INICIANDO.... e o PinPad AGUARDANDO.... (5 s); Pix: LEIA O QR-CODE NO PINPAD e confirma em 20 s;
+cartao: INSIRA OU PASSE O CARTAO NO PINPAD. e confirma em 3 s. O Agente TEF 4.1.8 mostra o status da rede e o historico.
+Banco compartilhado: <instalacao>\data\nfce.db (SQLite). Outros PCs: http://IP-DO-PC:3000/orcamentos.html
+
+INSTALADOR .EXE (Inno Setup): abra NFC-e-RMC.iss no Inno Setup Compiler e clique Compile (ou execute compilar_instalador.bat). O .exe sai em dist\. Para levar o Node.js junto, veja redist\LEIA-ME.txt.
+
+LEITOR DE CODIGO DE BARRAS (pela rede): abra http://IP-DO-PC:3000/leitor.html no celular (o IP aparece na propria pagina).
+Para a camera ao vivo use https://IP-DO-PC:3443/leitor.html e aceite o aviso do certificado (autoassinado). Sem HTTPS, use "Fotografar codigo".
+Cadastre o codigo de barras (EAN) em Cadastro de Produtos. Produtos so com codigo numerico tambem leem pelo codigo interno EAN-13 impresso na etiqueta.
+Libere as portas 3000 e 3443 no firewall (o instalador oferece essa opcao).
+
+SITE SEPARADO DO LEITOR: a pasta/zip "leitor-site" e um site estatico (hospede no GitHub Pages) que conecta ao NFC-e pela rede (HTTPS, porta 3443) com a chave mostrada em Ajuda > Leitor de codigo de barras.
+
+PIX: ao confirmar a venda, o QR-Code do Pix aparece na tela do RMC por 10 segundos (janela vermelha "LEIA O QR-CODE ABAIXO") e a venda e confirmada
+sozinha (DEMONSTRACAO). O Pix nao usa o PinPad; credito e debito continuam pelo PinPad TEF.
