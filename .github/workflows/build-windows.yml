@@ -1,0 +1,100 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Gerar EXEs, testar e compilar o instalador
+    runs-on: windows-2022
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Usar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verificar estrutura do projeto
+        shell: pwsh
+        run: |
+          $faltando = 0
+          foreach ($f in 'app/server.js','app/agente.js','app/package.json','app/build-exes.js','app/icone.ico','app/public/index.html','app/public/leitor.html','app/public/cadprodutos.html','app/public/os.html','app/public/contas.html','app/public/som.mp3','scripts/testar-exes.ps1','NFC-e-RMC.iss') {
+            if (-not (Test-Path $f)) { Write-Host "::error::Arquivo ausente: $f"; $faltando++ }
+          }
+          if ($faltando -gt 0) { exit 1 }
+          node --version
+
+      - name: Preparar cópia de build (sem dados locais)
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item -Recurse -Force app build/app
+          Remove-Item -Recurse -Force build/app/data -ErrorAction SilentlyContinue
+
+      - name: Instalar a dependência de build (pkg)
+        working-directory: build/app
+        shell: pwsh
+        run: npm install --no-audit --no-fund
+
+      - name: Gerar os 8 .exe (um por aplicativo)
+        working-directory: build/app
+        shell: pwsh
+        run: node build-exes.js ../out
+
+      - name: Conferir os 8 .exe gerados
+        shell: pwsh
+        run: |
+          $esperados = 8
+          $exes = Get-ChildItem build/out -Recurse -Filter *.exe
+          $exes | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName }
+          if ($exes.Count -ne $esperados) { Write-Host "::error::Foram gerados $($exes.Count) .exe, esperado $esperados"; exit 1 }
+
+      - name: Testar cada .exe (sobe, responde a página e a API)
+        shell: pwsh
+        run: ./scripts/testar-exes.ps1 -Saida build/out -Logs logs-testes
+
+      - name: Guardar os logs dos testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-testes-exe
+          path: logs-testes/
+          if-no-files-found: warn
+
+      - name: Instalar o Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Compilar o instalador (NFC-e-RMC.iss)
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { Write-Host "::error::ISCC.exe não encontrado em $iscc"; exit 1 }
+          & $iscc 'NFC-e-RMC.iss'
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::Falha ao compilar o instalador"; exit 1 }
+          if (-not (Get-ChildItem dist -Filter 'NFC-e-RMC-Setup*.exe' -ErrorAction SilentlyContinue)) { Write-Host "::error::Instalador não gerado em dist/"; exit 1 }
+
+      - name: Organizar os arquivos finais
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force publicar -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force publicar | Out-Null
+          Copy-Item -Recurse build/out/* publicar/
+          New-Item -ItemType Directory -Force publicar/Instalador | Out-Null
+          Copy-Item dist/NFC-e-RMC-Setup*.exe publicar/Instalador/
+          Get-ChildItem publicar -Recurse -File | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring((Get-Location).Path.Length) }
+
+      - name: Publicar tudo em um único artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: RMC-Windows
+          path: publicar/
+          if-no-files-found: error
